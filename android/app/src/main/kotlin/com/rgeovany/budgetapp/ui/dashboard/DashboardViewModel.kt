@@ -7,6 +7,7 @@ import com.rgeovany.budgetapp.data.local.dao.TransactionWithCategory
 import com.rgeovany.budgetapp.data.repository.BudgetRepository
 import com.rgeovany.budgetapp.data.repository.MonthTotals
 import com.rgeovany.budgetapp.data.repository.PlaidSyncRepository
+import com.rgeovany.budgetapp.notifications.SyncAlertsChecker
 import com.rgeovany.budgetapp.util.currentMonthRange
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,7 @@ data class DashboardUiState(
 class DashboardViewModel @Inject constructor(
     repository: BudgetRepository,
     private val plaidSyncRepository: PlaidSyncRepository,
+    private val alertsChecker: SyncAlertsChecker,
 ) : ViewModel() {
 
     private val range = currentMonthRange()
@@ -66,7 +68,8 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching {
                 plaidSyncRepository.syncAccounts()
-                plaidSyncRepository.syncTransactions()
+                val result = plaidSyncRepository.syncTransactions()
+                alertsChecker.checkAfterSync(result.newlyAdded)
             }
             _isSyncing.value = false
         }

@@ -19,6 +19,7 @@ object SecondaryRoutes {
     const val CATEGORIES = "categories"
     const val ADD_TRANSACTION = "add_transaction"
     const val LINK_ACCOUNT = "link_account"
+    const val SETTINGS = "settings"
 }
 
 val bottomNavDestinations = listOf(

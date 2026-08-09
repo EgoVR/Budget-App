@@ -8,6 +8,7 @@ import com.rgeovany.budgetapp.data.local.dao.CategorySpendWithName
 import com.rgeovany.budgetapp.data.local.dao.SavingsGoalDao
 import com.rgeovany.budgetapp.data.local.dao.TransactionDao
 import com.rgeovany.budgetapp.data.local.dao.TransactionWithCategory
+import com.rgeovany.budgetapp.data.local.dao.MonthlyIncomeExpense
 import com.rgeovany.budgetapp.data.local.dao.WeeklySpend
 import com.rgeovany.budgetapp.data.local.entity.AccountEntity
 import com.rgeovany.budgetapp.data.local.entity.CategoryBudgetEntity
@@ -79,6 +80,9 @@ class BudgetRepository @Inject constructor(
 
     fun observeWeeklyExpense(sinceInclusive: Long): Flow<List<WeeklySpend>> =
         transactionDao.observeWeeklyExpense(sinceInclusive)
+
+    fun observeMonthlyIncomeExpense(sinceInclusive: Long): Flow<List<MonthlyIncomeExpense>> =
+        transactionDao.observeMonthlyIncomeExpense(sinceInclusive)
 
     fun observeTotalBalance(): Flow<Double> = accountDao.observeTotalBalance()
 

@@ -19,6 +19,7 @@ import com.rgeovany.budgetapp.ui.categories.CategoriesScreen
 import com.rgeovany.budgetapp.ui.dashboard.DashboardScreen
 import com.rgeovany.budgetapp.ui.goals.GoalsScreen
 import com.rgeovany.budgetapp.ui.link.LinkAccountScreen
+import com.rgeovany.budgetapp.ui.settings.SettingsScreen
 import com.rgeovany.budgetapp.ui.stats.StatsScreen
 import com.rgeovany.budgetapp.ui.transactions.AddTransactionScreen
 import com.rgeovany.budgetapp.ui.transactions.TransactionsScreen
@@ -61,6 +62,7 @@ fun BudgetNavHost() {
                     onAddTransaction = { navController.navigate(SecondaryRoutes.ADD_TRANSACTION) },
                     onManageCategories = { navController.navigate(SecondaryRoutes.CATEGORIES) },
                     onLinkAccount = { navController.navigate(SecondaryRoutes.LINK_ACCOUNT) },
+                    onSettings = { navController.navigate(SecondaryRoutes.SETTINGS) },
                 )
             }
             composable(BudgetDestination.Transactions.route) {
@@ -80,6 +82,9 @@ fun BudgetNavHost() {
             }
             composable(SecondaryRoutes.LINK_ACCOUNT) {
                 LinkAccountScreen(onDone = { navController.popBackStack() })
+            }
+            composable(SecondaryRoutes.SETTINGS) {
+                SettingsScreen()
             }
         }
     }

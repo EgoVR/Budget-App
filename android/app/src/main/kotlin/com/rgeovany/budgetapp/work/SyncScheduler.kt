@@ -11,15 +11,19 @@ import java.util.concurrent.TimeUnit
 object SyncScheduler {
     private const val UNIQUE_WORK_NAME = "periodic_plaid_sync"
 
-    /** Safe to call unconditionally (e.g. on every app start) — KEEP avoids duplicating an existing schedule. */
-    fun schedule(context: Context) {
-        val request = PeriodicWorkRequestBuilder<SyncWorker>(3, TimeUnit.HOURS)
+    /**
+     * Safe to call unconditionally (e.g. on every app start, or whenever the
+     * user changes the interval in Settings) — UPDATE applies the given
+     * interval whether or not a schedule already exists, without duplicating it.
+     */
+    fun schedule(context: Context, intervalHours: Int) {
+        val request = PeriodicWorkRequestBuilder<SyncWorker>(intervalHours.toLong(), TimeUnit.HOURS)
             .setConstraints(
                 Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build(),
             )
             .build()
 
         WorkManager.getInstance(context)
-            .enqueueUniquePeriodicWork(UNIQUE_WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+            .enqueueUniquePeriodicWork(UNIQUE_WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 }

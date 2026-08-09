@@ -40,7 +40,7 @@ class LinkAccountViewModel @Inject constructor(
         _uiState.value = LinkUiState.ExchangingToken
         viewModelScope.launch {
             plaidSyncRepository.linkAndSync(publicToken)
-                .onSuccess { count -> _uiState.value = LinkUiState.Linked(count) }
+                .onSuccess { result -> _uiState.value = LinkUiState.Linked(result.touched) }
                 .onFailure { err -> _uiState.value = LinkUiState.Error(err.message ?: "Couldn't finish linking") }
         }
     }

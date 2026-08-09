@@ -13,6 +13,8 @@ data class CategorySpendWithName(val categoryName: String, val totalCents: Long)
 
 data class WeeklySpend(val weekKey: String, val totalCents: Long)
 
+data class MonthlyIncomeExpense(val monthKey: String, val incomeCents: Long, val expenseCents: Long)
+
 data class TransactionWithCategory(
     val id: String,
     val amountCents: Long,
@@ -98,6 +100,20 @@ interface TransactionDao {
         """,
     )
     fun observeWeeklyExpense(sinceInclusive: Long): Flow<List<WeeklySpend>>
+
+    /** Buckets income vs expense into "YYYY-MM" keys for a multi-month comparison chart. */
+    @Query(
+        """
+        SELECT strftime('%Y-%m', date / 1000, 'unixepoch') AS monthKey,
+               COALESCE(-SUM(CASE WHEN amountCents < 0 THEN amountCents ELSE 0 END), 0) AS incomeCents,
+               COALESCE(SUM(CASE WHEN amountCents > 0 THEN amountCents ELSE 0 END), 0) AS expenseCents
+        FROM transactions
+        WHERE date >= :sinceInclusive
+        GROUP BY monthKey
+        ORDER BY monthKey
+        """,
+    )
+    fun observeMonthlyIncomeExpense(sinceInclusive: Long): Flow<List<MonthlyIncomeExpense>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(transactions: List<TransactionEntity>)

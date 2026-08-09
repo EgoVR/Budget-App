@@ -20,6 +20,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToLong
 
+/** [newlyAdded] excludes modified/removed — the set worth checking for "unusual transaction" alerts. */
+data class SyncResult(val touched: Int, val newlyAdded: List<TransactionEntity>)
+
 /**
  * Bridges the backend's Plaid proxy into the local Room database. This is the
  * only place Plaid data crosses into the app's own domain model — the backend
@@ -35,10 +38,13 @@ class PlaidSyncRepository @Inject constructor(
 ) {
     val isLinked: Boolean get() = secureStore.plaidAccessToken != null
 
+    /** Forgets the linked bank's access token/cursor. Already-synced accounts and transactions are left in place. */
+    fun unlink() = secureStore.clear()
+
     suspend fun createLinkToken(): String = backendApi.createLinkToken().link_token
 
     /** Exchanges Link's public_token for an access_token and does the first full sync. */
-    suspend fun linkAndSync(publicToken: String): Result<Int> = runCatching {
+    suspend fun linkAndSync(publicToken: String): Result<SyncResult> = runCatching {
         val exchange = backendApi.exchangePublicToken(ExchangeTokenRequest(publicToken))
         secureStore.plaidAccessToken = exchange.access_token
         secureStore.transactionsSyncCursor = null
@@ -52,10 +58,11 @@ class PlaidSyncRepository @Inject constructor(
         accountDao.upsert(response.accounts.map { it.toAccountEntity() })
     }
 
-    /** Loops sync-transactions until has_more is false, per Plaid's own recommended pattern. Returns the number of transactions touched. */
-    suspend fun syncTransactions(): Int {
-        val accessToken = secureStore.plaidAccessToken ?: return 0
+    /** Loops sync-transactions until has_more is false, per Plaid's own recommended pattern. */
+    suspend fun syncTransactions(): SyncResult {
+        val accessToken = secureStore.plaidAccessToken ?: return SyncResult(0, emptyList())
         var touched = 0
+        val newlyAdded = mutableListOf<TransactionEntity>()
         var hasMore = true
 
         while (hasMore) {
@@ -63,8 +70,14 @@ class PlaidSyncRepository @Inject constructor(
                 SyncTransactionsRequest(accessToken, secureStore.transactionsSyncCursor),
             )
 
-            if (response.added.isNotEmpty() || response.modified.isNotEmpty()) {
-                val entities = (response.added + response.modified).map { it.toTransactionEntity() }
+            if (response.added.isNotEmpty()) {
+                val entities = response.added.map { it.toTransactionEntity() }
+                transactionDao.upsert(entities)
+                newlyAdded += entities
+                touched += entities.size
+            }
+            if (response.modified.isNotEmpty()) {
+                val entities = response.modified.map { it.toTransactionEntity() }
                 transactionDao.upsert(entities)
                 touched += entities.size
             }
@@ -76,7 +89,7 @@ class PlaidSyncRepository @Inject constructor(
             secureStore.transactionsSyncCursor = response.next_cursor
             hasMore = response.has_more
         }
-        return touched
+        return SyncResult(touched, newlyAdded)
     }
 
     private suspend fun PlaidTransactionDto.toTransactionEntity(): TransactionEntity {

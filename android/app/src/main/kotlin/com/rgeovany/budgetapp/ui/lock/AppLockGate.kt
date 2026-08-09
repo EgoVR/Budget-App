@@ -27,21 +27,24 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.hilt.navigation.compose.hiltViewModel
 
 private const val ALLOWED_AUTHENTICATORS = BIOMETRIC_STRONG or DEVICE_CREDENTIAL
 
 /**
- * Gates [content] behind biometric/device-credential auth on app open. If the
- * device has no biometric or PIN/pattern enrolled at all, there's nothing to
- * gate against, so content is shown directly rather than hard-locking the app.
+ * Gates [content] behind biometric/device-credential auth on app open, unless
+ * disabled in Settings. If the device has no biometric or PIN/pattern enrolled
+ * at all, there's nothing to gate against, so content is shown directly rather
+ * than hard-locking the app.
  */
 @Composable
-fun AppLockGate(content: @Composable () -> Unit) {
+fun AppLockGate(viewModel: AppLockViewModel = hiltViewModel(), content: @Composable () -> Unit) {
     val activity = LocalContext.current as FragmentActivity
     var isUnlocked by rememberSaveable { mutableStateOf(false) }
 
     val canAuthenticate = remember {
-        BiometricManager.from(activity).canAuthenticate(ALLOWED_AUTHENTICATORS) ==
+        viewModel.lockEnabled &&
+            BiometricManager.from(activity).canAuthenticate(ALLOWED_AUTHENTICATORS) ==
             BiometricManager.BIOMETRIC_SUCCESS
     }
 

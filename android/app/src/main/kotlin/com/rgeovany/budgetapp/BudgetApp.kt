@@ -3,6 +3,7 @@ package com.rgeovany.budgetapp
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.rgeovany.budgetapp.data.local.SettingsStore
 import com.rgeovany.budgetapp.data.repository.BudgetRepository
 import com.rgeovany.budgetapp.di.ApplicationScope
 import com.rgeovany.budgetapp.work.SyncScheduler
@@ -21,13 +22,16 @@ class BudgetApp : Application(), Configuration.Provider {
     lateinit var repository: BudgetRepository
 
     @Inject
+    lateinit var settingsStore: SettingsStore
+
+    @Inject
     @ApplicationScope
     lateinit var applicationScope: CoroutineScope
 
     override fun onCreate() {
         super.onCreate()
         applicationScope.launch { repository.seedDefaultsIfNeeded() }
-        SyncScheduler.schedule(this)
+        SyncScheduler.schedule(this, settingsStore.syncIntervalHours)
     }
 
     override val workManagerConfiguration: Configuration

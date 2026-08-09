@@ -30,6 +30,7 @@ import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianValueFormatter
 import com.patrykandpatrick.vico.core.cartesian.data.columnSeries
 import com.rgeovany.budgetapp.data.local.dao.CategorySpendWithName
+import com.rgeovany.budgetapp.data.local.dao.MonthlyIncomeExpense
 import com.rgeovany.budgetapp.data.local.dao.WeeklySpend
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,8 +52,49 @@ fun StatsScreen(viewModel: StatsViewModel = hiltViewModel()) {
                 Text("Spending by category (this month)", style = MaterialTheme.typography.titleLarge)
                 CategorySpendChart(state.categorySpend)
             }
+            item {
+                Text("Income vs. expenses (last 6 months)", style = MaterialTheme.typography.titleLarge)
+                MonthlyIncomeExpenseChart(state.monthlyIncomeExpense)
+            }
         }
     }
+}
+
+@Composable
+private fun MonthlyIncomeExpenseChart(data: List<MonthlyIncomeExpense>) {
+    if (data.isEmpty()) {
+        Text("Not enough data yet", style = MaterialTheme.typography.bodyLarge)
+        return
+    }
+
+    val modelProducer = remember { CartesianChartModelProducer() }
+    LaunchedEffect(data) {
+        modelProducer.runTransaction {
+            columnSeries {
+                series(data.map { it.incomeCents / 100.0 })
+                series(data.map { it.expenseCents / 100.0 })
+            }
+        }
+    }
+    // "YYYY-MM" -> "MM" so the axis just shows the month number.
+    val labels = remember(data) { data.mapIndexed { i, m -> i.toDouble() to m.monthKey.takeLast(2) }.toMap() }
+
+    Text(
+        "First bar of each pair: income · second: expenses",
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    CartesianChartHost(
+        chart = rememberCartesianChart(
+            rememberColumnCartesianLayer(),
+            startAxis = VerticalAxis.rememberStart(),
+            bottomAxis = HorizontalAxis.rememberBottom(
+                valueFormatter = CartesianValueFormatter { _, value, _ -> labels[value] ?: "" },
+            ),
+        ),
+        modelProducer = modelProducer,
+        modifier = Modifier.fillMaxWidth().height(200.dp),
+    )
 }
 
 @Composable

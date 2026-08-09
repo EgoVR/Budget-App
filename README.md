@@ -31,7 +31,15 @@ via `android/gradlew`-equivalent direct Gradle invocation with JDK 21 — see be
 - Budget threshold notifications (80%/100% of a category's monthly limit), deduped
   per category/month so they don't repeat every sync cycle
 - Biometric/device-credential app lock (`ui/lock/AppLockGate.kt`) — skipped
-  automatically if the device has no biometric or PIN/pattern enrolled at all
+  automatically if the device has no biometric or PIN/pattern enrolled at all,
+  and toggleable in Settings
+- Settings screen (`ui/settings/`): configurable budget alert threshold, sync
+  interval (reschedules the WorkManager job live), unusual-transaction dollar
+  threshold, biometric lock toggle, and an "unlink bank account" action
+- Unusual-transaction notifications: a separate channel from budget alerts, fires
+  when a single newly-synced expense meets the configurable threshold (default $500)
+- Income vs. expense chart (last 6 months, grouped columns) alongside the existing
+  weekly trend and category breakdown on the Stats screen
 
 **OAuth-based bank institutions are wired up**: `create-link-token` passes
 `android_package_name` (Android's alternative to `redirect_uri`), verified against
@@ -45,18 +53,19 @@ only be verified by tapping through Link in the app).
 
 **Backend is deployed to Vercel production**: `https://backend-mu-one-61.vercel.app`,
 verified live (link token creation succeeds with the shared secret, and is correctly
-rejected with 401 without it). All 4 env vars (`PLAID_CLIENT_ID`, `PLAID_SECRET`,
-`PLAID_ENV=sandbox`, `APP_SHARED_SECRET`) are set on the Vercel project.
-`android/local.properties`'s `BACKEND_BASE_URL` now points there instead of local
-dev — which also incidentally fixes a latent bug, since Android blocks cleartext
-HTTP by default and the old `http://10.0.2.2:3000/` dev URL had no cleartext
-exception configured.
+rejected with 401 without it). All 4 env vars are set on the Vercel project.
+`android/local.properties`'s `BACKEND_BASE_URL` points there instead of local dev —
+which also incidentally fixes a latent bug, since Android blocks cleartext HTTP by
+default and the old `http://10.0.2.2:3000/` dev URL had no cleartext exception
+configured.
 
-**Not built**: spending-trend charts don't yet include an income view or
-multi-month comparison; no "unusual transaction" detection (only category-budget
-thresholds); no settings screen to tune notification thresholds or sync interval;
-Plaid production access hasn't been requested yet (still on `PLAID_ENV=sandbox`,
-both locally and on the deployed backend).
+**Using real (production) Plaid data, not sandbox**: approved for Plaid's Trial
+plan (free, up to 10 linked accounts, no expiration — see
+[what is the Trial plan?](https://support.plaid.com/hc/en-us/articles/39994173227159-What-is-the-Plaid-Trial-plan)).
+`PLAID_SECRET`/`PLAID_ENV=production` are set both locally and on the deployed
+backend; verified live — the deployed endpoint returns real `link-production-...`
+tokens now, not `link-sandbox-...`. This means Plaid Link in the app now connects
+to your actual bank accounts, not fake test data.
 
 ## Getting the app running
 
@@ -85,6 +94,9 @@ gitignored, not checked in).
 
 ## Next step
 
-Request Plaid production access (a compliance questionnaire in the Plaid Dashboard —
-the slowest-moving piece, worth starting whenever). Smaller items for later: a
-settings screen, unusual-transaction detection, multi-month chart views.
+Everything from the original build-out plan is now done: OAuth support, Vercel
+deployment, real (production) Plaid data, savings goals, charts, background sync,
+notifications (budget + unusual-transaction), biometric lock, and a settings
+screen. Confirmed working with a real linked bank account. Nothing outstanding
+except full Production Plaid access, only needed if you ever exceed the Trial
+plan's 10-linked-account cap.

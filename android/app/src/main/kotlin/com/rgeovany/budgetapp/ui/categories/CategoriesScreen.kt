@@ -45,6 +45,7 @@ fun CategoriesScreen(viewModel: CategoriesViewModel = hiltViewModel()) {
 
     var showAddDialog by remember { mutableStateOf(false) }
     var budgetDialogFor by remember { mutableStateOf<CategoryEntity?>(null) }
+    var deleteConfirmFor by remember { mutableStateOf<CategoryEntity?>(null) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Categories") }) },
@@ -81,7 +82,7 @@ fun CategoriesScreen(viewModel: CategoriesViewModel = hiltViewModel()) {
                             IconButton(onClick = { budgetDialogFor = row.category }) {
                                 Icon(Icons.Filled.Edit, contentDescription = "Edit budget")
                             }
-                            IconButton(onClick = { viewModel.deleteCategory(row.category.id) }) {
+                            IconButton(onClick = { deleteConfirmFor = row.category }) {
                                 Icon(Icons.Filled.Delete, contentDescription = "Delete category")
                             }
                         }
@@ -114,6 +115,21 @@ fun CategoriesScreen(viewModel: CategoriesViewModel = hiltViewModel()) {
                 viewModel.clearBudget(category.id)
                 budgetDialogFor = null
             },
+        )
+    }
+
+    deleteConfirmFor?.let { category ->
+        AlertDialog(
+            onDismissRequest = { deleteConfirmFor = null },
+            title = { Text("Delete ${category.name}?") },
+            text = { Text("Transactions in this category will become uncategorized. This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteCategory(category.id)
+                    deleteConfirmFor = null
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deleteConfirmFor = null }) { Text("Cancel") } },
         )
     }
 }

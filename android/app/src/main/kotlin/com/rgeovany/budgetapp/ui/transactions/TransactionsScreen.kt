@@ -1,5 +1,6 @@
 package com.rgeovany.budgetapp.ui.transactions
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -7,22 +8,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -34,9 +44,11 @@ import com.rgeovany.budgetapp.util.centsToCurrencyString
 @Composable
 fun TransactionsScreen(
     onAddTransaction: () -> Unit,
+    onEditTransaction: (String) -> Unit,
     viewModel: TransactionsViewModel = hiltViewModel(),
 ) {
-    val transactions by viewModel.transactions.collectAsState()
+    val state by viewModel.uiState.collectAsState()
+    var deleteConfirmFor by remember { mutableStateOf<TransactionWithCategory?>(null) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Transactions") }) },
@@ -46,33 +58,93 @@ fun TransactionsScreen(
             }
         },
     ) { padding ->
-        if (transactions.isEmpty()) {
-            Column(
+        Column(modifier = Modifier.padding(padding)) {
+            TextField(
+                value = state.searchQuery,
+                onValueChange = viewModel::setSearchQuery,
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                label = { Text("Search") },
+                singleLine = true,
                 modifier = Modifier
-                    .padding(padding)
                     .fillMaxWidth()
-                    .padding(32.dp),
-            ) {
-                Text("No transactions yet — add one with the + button.", style = MaterialTheme.typography.bodyLarge)
-            }
-            return@Scaffold
-        }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
 
-        LazyColumn(
-            modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(transactions, key = { it.id }) { txn ->
-                TransactionListItem(txn, onDelete = { viewModel.delete(txn.id) })
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item {
+                    FilterChip(
+                        selected = state.categoryFilter == null,
+                        onClick = { viewModel.setCategoryFilter(null) },
+                        label = { Text("All") },
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = state.categoryFilter == TransactionsViewModel.UNCATEGORIZED_FILTER_ID,
+                        onClick = { viewModel.setCategoryFilter(TransactionsViewModel.UNCATEGORIZED_FILTER_ID) },
+                        label = { Text("Uncategorized") },
+                    )
+                }
+                items(state.categories, key = { it.id }) { category ->
+                    FilterChip(
+                        selected = state.categoryFilter == category.id,
+                        onClick = { viewModel.setCategoryFilter(category.id) },
+                        label = { Text(category.name) },
+                    )
+                }
+            }
+
+            if (state.transactions.isEmpty()) {
+                Column(modifier = Modifier.padding(32.dp)) {
+                    Text(
+                        if (state.searchQuery.isBlank() && state.categoryFilter == null) {
+                            "No transactions yet — add one with the + button."
+                        } else {
+                            "No transactions match your search/filter."
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                return@Scaffold
+            }
+
+            LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(state.transactions, key = { it.id }) { txn ->
+                    TransactionListItem(
+                        txn,
+                        onClick = { onEditTransaction(txn.id) },
+                        onDelete = { deleteConfirmFor = txn },
+                    )
+                }
             }
         }
+    }
+
+    deleteConfirmFor?.let { txn ->
+        AlertDialog(
+            onDismissRequest = { deleteConfirmFor = null },
+            title = { Text("Delete this transaction?") },
+            text = { Text((txn.merchantName ?: txn.description) + " — this can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.delete(txn.id)
+                    deleteConfirmFor = null
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deleteConfirmFor = null }) { Text("Cancel") } },
+        )
     }
 }
 
 @Composable
-private fun TransactionListItem(txn: TransactionWithCategory, onDelete: () -> Unit) {
-    Card {
+private fun TransactionListItem(txn: TransactionWithCategory, onClick: () -> Unit, onDelete: () -> Unit) {
+    Card(modifier = Modifier.clickable(onClick = onClick)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

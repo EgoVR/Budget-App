@@ -51,6 +51,7 @@ fun GoalsScreen(viewModel: GoalsViewModel = hiltViewModel()) {
 
     var showAddDialog by remember { mutableStateOf(false) }
     var progressDialogFor by remember { mutableStateOf<SavingsGoalEntity?>(null) }
+    var deleteConfirmFor by remember { mutableStateOf<SavingsGoalEntity?>(null) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Savings Goals") }) },
@@ -76,7 +77,7 @@ fun GoalsScreen(viewModel: GoalsViewModel = hiltViewModel()) {
                 GoalCard(
                     goal = goal,
                     onEditProgress = { progressDialogFor = goal },
-                    onDelete = { viewModel.deleteGoal(goal.id) },
+                    onDelete = { deleteConfirmFor = goal },
                 )
             }
         }
@@ -102,6 +103,21 @@ fun GoalsScreen(viewModel: GoalsViewModel = hiltViewModel()) {
                 if (error == null) progressDialogFor = null
                 error
             },
+        )
+    }
+
+    deleteConfirmFor?.let { goal ->
+        AlertDialog(
+            onDismissRequest = { deleteConfirmFor = null },
+            title = { Text("Delete \"${goal.name}\"?") },
+            text = { Text("This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteGoal(goal.id)
+                    deleteConfirmFor = null
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deleteConfirmFor = null }) { Text("Cancel") } },
         )
     }
 }

@@ -110,6 +110,35 @@ class BudgetRepository @Inject constructor(
 
     suspend fun deleteTransaction(id: String) = transactionDao.delete(id)
 
+    suspend fun getTransaction(id: String): TransactionEntity? = transactionDao.getById(id)
+
+    /** Allowed regardless of source — recategorizing a Plaid-synced transaction is a common correction. */
+    suspend fun updateTransactionCategory(id: String, categoryId: Long?) =
+        transactionDao.updateCategory(id, categoryId)
+
+    /** Only meaningful for MANUAL transactions — Plaid-sourced amount/description/date come from the bank. */
+    suspend fun updateManualTransaction(
+        id: String,
+        amountCents: Long,
+        categoryId: Long?,
+        date: Long,
+        description: String,
+    ) {
+        transactionDao.upsertOne(
+            TransactionEntity(
+                id = id,
+                accountId = MANUAL_ACCOUNT_ID,
+                categoryId = categoryId,
+                amountCents = amountCents,
+                date = date,
+                merchantName = null,
+                description = description,
+                pending = false,
+                source = TransactionSource.MANUAL,
+            ),
+        )
+    }
+
     suspend fun addCategory(name: String, icon: String, isIncome: Boolean) {
         categoryDao.insert(CategoryEntity(name = name, icon = icon, isIncome = isIncome))
     }

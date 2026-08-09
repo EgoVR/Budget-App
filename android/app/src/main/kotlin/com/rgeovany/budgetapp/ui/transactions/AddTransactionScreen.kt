@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ fun AddTransactionScreen(
     viewModel: AddTransactionViewModel = hiltViewModel(),
 ) {
     val categories by viewModel.categories.collectAsState()
+    val loaded by viewModel.loadedTransaction.collectAsState()
 
     var amount by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
@@ -45,9 +47,23 @@ fun AddTransactionScreen(
     var categoryMenuExpanded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    // Seed the form once the transaction being edited has loaded.
+    LaunchedEffect(loaded, categories) {
+        val txn = loaded ?: return@LaunchedEffect
+        amount = (kotlin.math.abs(txn.amountCents) / 100.0).toString()
+        description = txn.description
+        isExpense = txn.amountCents > 0
+        selectedCategory = categories.find { it.id == txn.categoryId }
+    }
+
+    val isPlaidTransaction = viewModel.isEditMode && loaded?.isManual == false
+    val stillLoadingEdit = viewModel.isEditMode && loaded == null
+
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Add transaction") }) },
+        topBar = { TopAppBar(title = { Text(if (viewModel.isEditMode) "Edit transaction" else "Add transaction") }) },
     ) { padding ->
+        if (stillLoadingEdit) return@Scaffold
+
         Column(
             modifier = Modifier
                 .padding(padding)
@@ -55,15 +71,34 @@ fun AddTransactionScreen(
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (isPlaidTransaction) {
+                Text(
+                    "This transaction came from your bank — only its category can be changed here.",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = isExpense, onClick = { isExpense = true }, label = { Text("Expense") })
-                FilterChip(selected = !isExpense, onClick = { isExpense = false }, label = { Text("Income") })
+                FilterChip(
+                    selected = isExpense,
+                    onClick = { isExpense = true },
+                    enabled = !isPlaidTransaction,
+                    label = { Text("Expense") },
+                )
+                FilterChip(
+                    selected = !isExpense,
+                    onClick = { isExpense = false },
+                    enabled = !isPlaidTransaction,
+                    label = { Text("Income") },
+                )
             }
 
             TextField(
                 value = amount,
                 onValueChange = { amount = it },
                 label = { Text("Amount") },
+                enabled = !isPlaidTransaction,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -72,6 +107,7 @@ fun AddTransactionScreen(
                 value = description,
                 onValueChange = { description = it },
                 label = { Text("Description") },
+                enabled = !isPlaidTransaction,
                 modifier = Modifier.fillMaxWidth(),
             )
 

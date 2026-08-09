@@ -30,7 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.rgeovany.budgetapp.util.centsToCurrencyString
+import com.rgeovany.budgetapp.data.local.ThemeMode
 
 private val SYNC_INTERVAL_OPTIONS = listOf(1, 3, 6, 12, 24)
 
@@ -48,6 +48,17 @@ fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
+            SectionTitle("Theme")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemeMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = state.themeMode == mode,
+                        onClick = { viewModel.setThemeMode(mode) },
+                        label = { Text(mode.name.lowercase().replaceFirstChar(Char::uppercase)) },
+                    )
+                }
+            }
+
             SectionTitle("Budget alerts")
             var thresholdSlider by remember(state.budgetAlertThresholdPercent) {
                 mutableFloatStateOf(state.budgetAlertThresholdPercent.toFloat())

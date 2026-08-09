@@ -115,6 +115,12 @@ interface TransactionDao {
     )
     fun observeMonthlyIncomeExpense(sinceInclusive: Long): Flow<List<MonthlyIncomeExpense>>
 
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    suspend fun getById(id: String): TransactionEntity?
+
+    @Query("UPDATE transactions SET categoryId = :categoryId WHERE id = :id")
+    suspend fun updateCategory(id: String, categoryId: Long?)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(transactions: List<TransactionEntity>)
 

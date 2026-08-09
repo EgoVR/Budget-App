@@ -67,6 +67,17 @@ backend; verified live — the deployed endpoint returns real `link-production-.
 tokens now, not `link-sandbox-...`. This means Plaid Link in the app now connects
 to your actual bank accounts, not fake test data.
 
+**QoL polish**:
+- Theme toggle (Light/Dark/System) in Settings — previously only followed the
+  system-wide setting; now reactive across the whole app via a `SettingsStore`
+  `Flow` even though the theme is applied at the root, above any single screen
+- Delete confirmation dialogs on transactions, categories, and goals (previously
+  instant, no undo)
+- Transaction editing: tap any transaction to edit it. Manual entries are fully
+  editable; Plaid-synced transactions allow recategorizing only (amount/date/
+  description come from the bank)
+- Search + category filter on the Transactions list
+
 ## Getting the app running
 
 1. Open the `android/` folder in Android Studio, let Gradle sync (pinned to 8.14.5
@@ -94,9 +105,9 @@ gitignored, not checked in).
 
 ## Next step
 
-Everything from the original build-out plan is now done: OAuth support, Vercel
-deployment, real (production) Plaid data, savings goals, charts, background sync,
-notifications (budget + unusual-transaction), biometric lock, and a settings
-screen. Confirmed working with a real linked bank account. Nothing outstanding
-except full Production Plaid access, only needed if you ever exceed the Trial
-plan's 10-linked-account cap.
+Everything from the original build-out plan plus a QoL pass (theme toggle, delete
+confirmations, transaction editing, search/filter) is done. Confirmed working with
+a real linked bank account. Under consideration for later: recurring
+transaction/subscription detection, a net-worth-over-time chart. Nothing
+outstanding except full Production Plaid access, only needed if you ever exceed
+the Trial plan's 10-linked-account cap.

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.rgeovany.budgetapp.data.local.SettingsStore
+import com.rgeovany.budgetapp.data.local.ThemeMode
 import com.rgeovany.budgetapp.data.repository.PlaidSyncRepository
 import com.rgeovany.budgetapp.work.SyncScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,6 +22,7 @@ data class SettingsUiState(
     val unusualTransactionThresholdCents: Long,
     val biometricLockEnabled: Boolean,
     val isBankLinked: Boolean,
+    val themeMode: ThemeMode,
 )
 
 /** AndroidViewModel (not plain ViewModel) so SyncScheduler.schedule(context, ...) has an Application context to reschedule with. */
@@ -40,7 +42,13 @@ class SettingsViewModel @Inject constructor(
         unusualTransactionThresholdCents = settingsStore.unusualTransactionThresholdCents,
         biometricLockEnabled = settingsStore.biometricLockEnabled,
         isBankLinked = plaidSyncRepository.isLinked,
+        themeMode = settingsStore.themeMode,
     )
+
+    fun setThemeMode(mode: ThemeMode) {
+        settingsStore.themeMode = mode
+        _uiState.value = currentState()
+    }
 
     fun setBudgetAlertThreshold(percent: Int) {
         settingsStore.budgetAlertThresholdPercent = percent

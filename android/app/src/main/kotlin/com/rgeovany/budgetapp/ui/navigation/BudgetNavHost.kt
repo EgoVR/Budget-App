@@ -11,10 +11,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.rgeovany.budgetapp.ui.categories.CategoriesScreen
 import com.rgeovany.budgetapp.ui.dashboard.DashboardScreen
 import com.rgeovany.budgetapp.ui.goals.GoalsScreen
@@ -66,7 +68,10 @@ fun BudgetNavHost() {
                 )
             }
             composable(BudgetDestination.Transactions.route) {
-                TransactionsScreen(onAddTransaction = { navController.navigate(SecondaryRoutes.ADD_TRANSACTION) })
+                TransactionsScreen(
+                    onAddTransaction = { navController.navigate(SecondaryRoutes.ADD_TRANSACTION) },
+                    onEditTransaction = { id -> navController.navigate(SecondaryRoutes.editTransaction(id)) },
+                )
             }
             composable(BudgetDestination.Stats.route) {
                 StatsScreen()
@@ -75,6 +80,12 @@ fun BudgetNavHost() {
                 GoalsScreen()
             }
             composable(SecondaryRoutes.ADD_TRANSACTION) {
+                AddTransactionScreen(onDone = { navController.popBackStack() })
+            }
+            composable(
+                route = SecondaryRoutes.EDIT_TRANSACTION,
+                arguments = listOf(navArgument("transactionId") { type = NavType.StringType }),
+            ) {
                 AddTransactionScreen(onDone = { navController.popBackStack() })
             }
             composable(SecondaryRoutes.CATEGORIES) {

@@ -18,8 +18,11 @@ sealed class BudgetDestination(val route: String, val label: String, val icon: I
 object SecondaryRoutes {
     const val CATEGORIES = "categories"
     const val ADD_TRANSACTION = "add_transaction"
+    const val EDIT_TRANSACTION = "edit_transaction/{transactionId}"
     const val LINK_ACCOUNT = "link_account"
     const val SETTINGS = "settings"
+
+    fun editTransaction(transactionId: String) = "edit_transaction/$transactionId"
 }
 
 val bottomNavDestinations = listOf(

@@ -57,6 +57,7 @@ data class PlaidAccountDto(
     val name: String,
     val type: String,
     val subtype: String? = null,
+    val mask: String? = null,
     val balances: PlaidBalancesDto,
 )
 

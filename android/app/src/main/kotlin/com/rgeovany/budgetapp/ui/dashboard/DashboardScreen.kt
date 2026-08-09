@@ -1,23 +1,27 @@
 package com.rgeovany.budgetapp.ui.dashboard
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.Wallet
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -31,13 +35,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.rgeovany.budgetapp.data.local.dao.CategoryBudgetProgress
 import com.rgeovany.budgetapp.data.local.dao.TransactionWithCategory
+import com.rgeovany.budgetapp.data.local.entity.AccountEntity
 import com.rgeovany.budgetapp.util.centsToCurrencyString
+import com.rgeovany.budgetapp.util.toCurrencyString
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,7 +55,9 @@ fun DashboardScreen(
     onManageCategories: () -> Unit,
     onLinkAccount: () -> Unit,
     onSettings: () -> Unit,
+    onManageAccounts: () -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val state by viewModel.uiState.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
@@ -88,25 +99,68 @@ fun DashboardScreen(
         },
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .padding(padding)
                 .fillMaxWidth(),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             item { MonthSummaryRow(state) }
 
+            if (state.accounts.isNotEmpty()) {
+                item {
+                    SectionHeader(icon = Icons.Filled.Wallet, title = "Accounts", onManageClick = onManageAccounts)
+                }
+                items(state.accounts, key = { it.id }) { account ->
+                    AccountBalanceRow(account)
+                }
+            }
+
             if (state.budgetProgress.isNotEmpty()) {
-                item { Text("Category budgets", style = MaterialTheme.typography.titleLarge) }
+                item { SectionHeader(icon = Icons.Filled.PieChart, title = "Category budgets") }
                 items(state.budgetProgress, key = { it.categoryId }) { progress ->
                     BudgetProgressCard(progress)
                 }
             }
 
-            item { Text("Recent transactions", style = MaterialTheme.typography.titleLarge) }
+            item { SectionHeader(icon = Icons.Filled.Receipt, title = "Recent transactions") }
+            if (state.recentTransactions.isEmpty()) {
+                item {
+                    Text(
+                        "Nothing yet — add a transaction or link a bank account to get started.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             items(state.recentTransactions, key = { it.id }) { txn ->
                 TransactionRow(txn)
             }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(icon: ImageVector, title: String, onManageClick: (() -> Unit)? = null) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        }
+        if (onManageClick != null) {
+            Text(
+                "Manage",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .clickable(onClick = onManageClick)
+                    .padding(4.dp),
+            )
         }
     }
 }
@@ -137,7 +191,7 @@ private fun MonthSummaryRow(state: DashboardUiState) {
 
 @Composable
 private fun SummaryCard(label: String, amountCents: Long, modifier: Modifier = Modifier) {
-    Card(modifier = modifier) {
+    ElevatedCard(modifier = modifier) {
         Column(
             modifier = Modifier.padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -146,8 +200,32 @@ private fun SummaryCard(label: String, amountCents: Long, modifier: Modifier = M
             Text(
                 amountCents.centsToCurrencyString(),
                 style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
             )
+        }
+    }
+}
+
+@Composable
+private fun AccountBalanceRow(account: AccountEntity) {
+    ElevatedCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column {
+                Text(account.name, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    account.type.replaceFirstChar(Char::uppercase),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(account.currentBalance.toCurrencyString(), fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -157,7 +235,7 @@ private fun BudgetProgressCard(progress: CategoryBudgetProgress) {
     val fraction = if (progress.limitCents == 0L) 0f else (progress.spentCents.toFloat() / progress.limitCents).coerceIn(0f, 1f)
     val overBudget = progress.spentCents > progress.limitCents
 
-    Card(colors = CardDefaults.cardColors()) {
+    ElevatedCard {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -183,7 +261,7 @@ private fun BudgetProgressCard(progress: CategoryBudgetProgress) {
 
 @Composable
 private fun TransactionRow(txn: TransactionWithCategory) {
-    Card {
+    ElevatedCard {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -202,6 +280,7 @@ private fun TransactionRow(txn: TransactionWithCategory) {
             Text(
                 (if (isExpense) txn.amountCents else -txn.amountCents).centsToCurrencyString(),
                 color = if (isExpense) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Medium,
             )
         }
     }

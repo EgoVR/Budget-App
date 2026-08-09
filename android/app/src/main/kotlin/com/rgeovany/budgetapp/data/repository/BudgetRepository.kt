@@ -86,6 +86,13 @@ class BudgetRepository @Inject constructor(
 
     fun observeTotalBalance(): Flow<Double> = accountDao.observeTotalBalance()
 
+    fun observeAccounts(): Flow<List<AccountEntity>> = accountDao.observeAll()
+
+    suspend fun setAccountHidden(accountId: String, hidden: Boolean) = accountDao.setHidden(accountId, hidden)
+
+    /** Cascades to delete that account's transactions (see TransactionEntity's FK onDelete=CASCADE). */
+    suspend fun deleteAccount(accountId: String) = accountDao.delete(accountId)
+
     suspend fun addManualTransaction(
         amountCents: Long,
         categoryId: Long?,

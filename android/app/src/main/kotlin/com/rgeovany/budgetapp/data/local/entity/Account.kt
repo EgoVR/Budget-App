@@ -14,4 +14,8 @@ data class AccountEntity(
     val availableBalance: Double? = null,
     val currencyCode: String = "USD",
     val isManual: Boolean = false,
+    /** Last 4 digits, when Plaid provides one — helps tell apart two accounts with the same name. */
+    val mask: String? = null,
+    /** Excluded from dashboard totals, budgets, charts, and the transaction list when true. */
+    val isHidden: Boolean = false,
 )

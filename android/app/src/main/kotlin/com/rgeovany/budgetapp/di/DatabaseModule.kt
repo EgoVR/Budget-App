@@ -3,6 +3,7 @@ package com.rgeovany.budgetapp.di
 import android.content.Context
 import androidx.room.Room
 import com.rgeovany.budgetapp.data.local.AppDatabase
+import com.rgeovany.budgetapp.data.local.MIGRATION_1_2
 import com.rgeovany.budgetapp.data.local.dao.AccountDao
 import com.rgeovany.budgetapp.data.local.dao.CategoryBudgetDao
 import com.rgeovany.budgetapp.data.local.dao.CategoryDao
@@ -22,7 +23,9 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
-        Room.databaseBuilder(context, AppDatabase::class.java, "budget_app.db").build()
+        Room.databaseBuilder(context, AppDatabase::class.java, "budget_app.db")
+            .addMigrations(MIGRATION_1_2)
+            .build()
 
     @Provides
     fun provideAccountDao(db: AppDatabase): AccountDao = db.accountDao()

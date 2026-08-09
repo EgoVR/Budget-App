@@ -21,6 +21,7 @@ object SecondaryRoutes {
     const val EDIT_TRANSACTION = "edit_transaction/{transactionId}"
     const val LINK_ACCOUNT = "link_account"
     const val SETTINGS = "settings"
+    const val ACCOUNTS = "accounts"
 
     fun editTransaction(transactionId: String) = "edit_transaction/$transactionId"
 }

@@ -22,7 +22,7 @@ import com.rgeovany.budgetapp.data.local.entity.TransactionEntity
         CategoryBudgetEntity::class,
         SavingsGoalEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

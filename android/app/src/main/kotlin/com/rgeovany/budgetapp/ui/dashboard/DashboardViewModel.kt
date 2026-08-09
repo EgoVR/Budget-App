@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rgeovany.budgetapp.data.local.dao.CategoryBudgetProgress
 import com.rgeovany.budgetapp.data.local.dao.TransactionWithCategory
+import com.rgeovany.budgetapp.data.local.entity.AccountEntity
 import com.rgeovany.budgetapp.data.repository.BudgetRepository
 import com.rgeovany.budgetapp.data.repository.MonthTotals
 import com.rgeovany.budgetapp.data.repository.PlaidSyncRepository
@@ -22,6 +23,7 @@ data class DashboardUiState(
     val totals: MonthTotals = MonthTotals(0, 0),
     val budgetProgress: List<CategoryBudgetProgress> = emptyList(),
     val recentTransactions: List<TransactionWithCategory> = emptyList(),
+    val accounts: List<AccountEntity> = emptyList(),
     val isLoading: Boolean = true,
 )
 
@@ -38,11 +40,13 @@ class DashboardViewModel @Inject constructor(
         repository.observeMonthTotals(range),
         repository.observeBudgetProgress(range),
         repository.observeRecentTransactions(limit = 10),
-    ) { totals, budgetProgress, recent ->
+        repository.observeAccounts(),
+    ) { totals, budgetProgress, recent, accounts ->
         DashboardUiState(
             totals = totals,
             budgetProgress = budgetProgress,
             recentTransactions = recent,
+            accounts = accounts.filter { !it.isHidden && !it.isManual },
             isLoading = false,
         )
     }.stateIn(

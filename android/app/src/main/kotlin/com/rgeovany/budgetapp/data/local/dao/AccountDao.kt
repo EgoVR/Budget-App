@@ -12,8 +12,14 @@ interface AccountDao {
     @Query("SELECT * FROM accounts ORDER BY name")
     fun observeAll(): Flow<List<AccountEntity>>
 
-    @Query("SELECT COALESCE(SUM(currentBalance), 0) FROM accounts")
+    @Query("SELECT COALESCE(SUM(currentBalance), 0) FROM accounts WHERE isHidden = 0")
     fun observeTotalBalance(): Flow<Double>
+
+    @Query("SELECT isHidden FROM accounts WHERE id = :accountId")
+    suspend fun isHidden(accountId: String): Boolean?
+
+    @Query("UPDATE accounts SET isHidden = :hidden WHERE id = :accountId")
+    suspend fun setHidden(accountId: String, hidden: Boolean)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(accounts: List<AccountEntity>)

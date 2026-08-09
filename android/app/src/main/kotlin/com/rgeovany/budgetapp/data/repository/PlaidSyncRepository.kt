@@ -55,7 +55,12 @@ class PlaidSyncRepository @Inject constructor(
     suspend fun syncAccounts() {
         val accessToken = secureStore.plaidAccessToken ?: return
         val response = backendApi.getAccounts(AccountsRequest(accessToken))
-        accountDao.upsert(response.accounts.map { it.toAccountEntity() })
+        // Preserve isHidden across re-syncs — a plain REPLACE upsert would reset it to false every time.
+        val entities = response.accounts.map { dto ->
+            val wasHidden = accountDao.isHidden(dto.account_id) ?: false
+            dto.toAccountEntity(isHidden = wasHidden)
+        }
+        accountDao.upsert(entities)
     }
 
     /** Loops sync-transactions until has_more is false, per Plaid's own recommended pattern. */
@@ -122,7 +127,7 @@ class PlaidSyncRepository @Inject constructor(
         )
     }
 
-    private fun PlaidAccountDto.toAccountEntity() = AccountEntity(
+    private fun PlaidAccountDto.toAccountEntity(isHidden: Boolean) = AccountEntity(
         id = account_id,
         name = name,
         type = subtype ?: type,
@@ -130,5 +135,7 @@ class PlaidSyncRepository @Inject constructor(
         availableBalance = balances.available,
         currencyCode = balances.iso_currency_code ?: "USD",
         isManual = false,
+        mask = mask,
+        isHidden = isHidden,
     )
 }

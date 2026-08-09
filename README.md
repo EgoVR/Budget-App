@@ -41,15 +41,11 @@ via `android/gradlew`-equivalent direct Gradle invocation with JDK 21 — see be
 - Income vs. expense chart (last 6 months, grouped columns) alongside the existing
   weekly trend and category breakdown on the Stats screen
 
-**OAuth-based bank institutions are wired up**: `create-link-token` passes
-`android_package_name` (Android's alternative to `redirect_uri`), verified against
-Plaid sandbox — Plaid rejected it until `com.rgeovany.budgetapp` was added to
-"Allowed Android package names" in the Plaid Dashboard, then accepted it. No Android
-manifest changes were needed — the Plaid SDK's own bundled manifest already declares
-a `plaid://` redirect-handling activity internally. Not yet confirmed: the actual
-on-device click-through with a real OAuth-simulating sandbox institution (Plaid's
-headless sandbox endpoints bypass the browser/OAuth redirect entirely, so this can
-only be verified by tapping through Link in the app).
+**OAuth-based bank institutions are wired up and confirmed working**: `create-link-token`
+passes `android_package_name` (Android's alternative to `redirect_uri`); no Android
+manifest changes were needed since the Plaid SDK's own bundled manifest already
+declares a `plaid://` redirect-handling activity internally. Confirmed end-to-end
+with a real linked USAA account and credit card.
 
 **Backend is deployed to Vercel production**: `https://backend-mu-one-61.vercel.app`,
 verified live (link token creation succeeds with the shared secret, and is correctly
@@ -78,6 +74,20 @@ to your actual bank accounts, not fake test data.
   description come from the bank)
 - Search + category filter on the Transactions list
 
+**Account visibility** (`ui/accounts/`): each linked account can be hidden (excluded
+from dashboard totals, budgets, charts, and the transaction list) or permanently
+deleted, cascading to its transactions. Added after discovering that relinking the
+same bank creates duplicate accounts with duplicate transaction feeds — Plaid itself
+doesn't dedupe across separate link sessions, so this is the cleanup mechanism.
+Required a Room migration (`v1 → v2`, `data/local/Migrations.kt`) adding `isHidden`/
+`mask` columns to `accounts` — verified safe against the real on-device database
+(pulled via `adb ... run-as`, confirmed no data loss, before *and* after the
+migration) since this now holds real linked-bank data, not disposable dev data.
+
+**Dashboard**: now shows a per-account balance list (tap "Manage" to reach the
+Accounts screen), card-based visual polish, and re-tapping the Dashboard tab while
+already on it scrolls back to top instead of no-op'ing.
+
 ## Getting the app running
 
 1. Open the `android/` folder in Android Studio, let Gradle sync (pinned to 8.14.5
@@ -89,6 +99,15 @@ to your actual bank accounts, not fake test data.
    (`https://backend-mu-one-61.vercel.app/`) — no local server needed to run the app.
 3. Run on an emulator or device (API 26+). Manual transaction entry, goals, and
    stats all work offline; tap the bank icon on the dashboard for Plaid Link.
+
+**Installing on a physical device** (outside Android Studio): enable Developer
+Options + USB debugging on the phone, connect via USB, approve the debugging
+prompt, then:
+```bash
+./gradlew assembleDebug   # or the direct Gradle invocation above
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+`-r` updates in place — your linked bank connection and local data survive.
 
 ## Backend
 
@@ -105,9 +124,9 @@ gitignored, not checked in).
 
 ## Next step
 
-Everything from the original build-out plan plus a QoL pass (theme toggle, delete
-confirmations, transaction editing, search/filter) is done. Confirmed working with
-a real linked bank account. Under consideration for later: recurring
+Everything from the original build-out plan, a QoL pass, and account visibility
+management is done — confirmed working on a real physical device with real linked
+bank accounts (USAA, American Express). Under consideration for later: recurring
 transaction/subscription detection, a net-worth-over-time chart. Nothing
 outstanding except full Production Plaid access, only needed if you ever exceed
 the Trial plan's 10-linked-account cap.

@@ -24,17 +24,21 @@ interface CategoryBudgetDao {
     /**
      * Live progress per budgeted category for the given month, joining each
      * budget's limit against actual spend in that same window — the query
-     * the dashboard's budget progress bars are driven by.
+     * the dashboard's budget progress bars are driven by. Transactions on
+     * hidden accounts don't count toward spentCents, but the budget row still
+     * shows (with $0 spent) even if all its transactions are hidden.
      */
     @Query(
         """
         SELECT c.id AS categoryId, c.name AS categoryName, c.icon AS icon,
                b.limitCents AS limitCents,
                COALESCE(SUM(CASE WHEN t.amountCents > 0 AND t.date BETWEEN :startInclusive AND :endExclusive
+                                  AND (a.isHidden = 0 OR a.isHidden IS NULL)
                                   THEN t.amountCents ELSE 0 END), 0) AS spentCents
         FROM category_budgets b
         JOIN categories c ON c.id = b.categoryId
         LEFT JOIN transactions t ON t.categoryId = b.categoryId
+        LEFT JOIN accounts a ON a.id = t.accountId
         WHERE b.month = :month
         GROUP BY b.categoryId
         ORDER BY c.name
@@ -48,10 +52,12 @@ interface CategoryBudgetDao {
         SELECT c.id AS categoryId, c.name AS categoryName, c.icon AS icon,
                b.limitCents AS limitCents,
                COALESCE(SUM(CASE WHEN t.amountCents > 0 AND t.date BETWEEN :startInclusive AND :endExclusive
+                                  AND (a.isHidden = 0 OR a.isHidden IS NULL)
                                   THEN t.amountCents ELSE 0 END), 0) AS spentCents
         FROM category_budgets b
         JOIN categories c ON c.id = b.categoryId
         LEFT JOIN transactions t ON t.categoryId = b.categoryId
+        LEFT JOIN accounts a ON a.id = t.accountId
         WHERE b.month = :month
         GROUP BY b.categoryId
         ORDER BY c.name

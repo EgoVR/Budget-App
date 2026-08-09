@@ -1,0 +1,86 @@
+package com.rgeovany.budgetapp.ui.navigation
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.rgeovany.budgetapp.ui.categories.CategoriesScreen
+import com.rgeovany.budgetapp.ui.dashboard.DashboardScreen
+import com.rgeovany.budgetapp.ui.goals.GoalsScreen
+import com.rgeovany.budgetapp.ui.link.LinkAccountScreen
+import com.rgeovany.budgetapp.ui.stats.StatsScreen
+import com.rgeovany.budgetapp.ui.transactions.AddTransactionScreen
+import com.rgeovany.budgetapp.ui.transactions.TransactionsScreen
+
+@Composable
+fun BudgetNavHost() {
+    val navController = rememberNavController()
+
+    Scaffold(
+        bottomBar = {
+            val backStackEntry by navController.currentBackStackEntryAsState()
+            val currentDestination = backStackEntry?.destination
+
+            NavigationBar {
+                bottomNavDestinations.forEach { destination ->
+                    val selected = currentDestination?.hierarchy?.any { it.route == destination.route } == true
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = {
+                            navController.navigate(destination.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(destination.icon, contentDescription = destination.label) },
+                        label = { Text(destination.label) },
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = BudgetDestination.Dashboard.route,
+            modifier = Modifier.padding(innerPadding),
+        ) {
+            composable(BudgetDestination.Dashboard.route) {
+                DashboardScreen(
+                    onAddTransaction = { navController.navigate(SecondaryRoutes.ADD_TRANSACTION) },
+                    onManageCategories = { navController.navigate(SecondaryRoutes.CATEGORIES) },
+                    onLinkAccount = { navController.navigate(SecondaryRoutes.LINK_ACCOUNT) },
+                )
+            }
+            composable(BudgetDestination.Transactions.route) {
+                TransactionsScreen(onAddTransaction = { navController.navigate(SecondaryRoutes.ADD_TRANSACTION) })
+            }
+            composable(BudgetDestination.Stats.route) {
+                StatsScreen()
+            }
+            composable(BudgetDestination.Goals.route) {
+                GoalsScreen()
+            }
+            composable(SecondaryRoutes.ADD_TRANSACTION) {
+                AddTransactionScreen(onDone = { navController.popBackStack() })
+            }
+            composable(SecondaryRoutes.CATEGORIES) {
+                CategoriesScreen()
+            }
+            composable(SecondaryRoutes.LINK_ACCOUNT) {
+                LinkAccountScreen(onDone = { navController.popBackStack() })
+            }
+        }
+    }
+}

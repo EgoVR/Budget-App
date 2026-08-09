@@ -1,0 +1,10 @@
+# Copy this file to local.properties (which is gitignored) and fill in real values.
+# Android Studio will also write sdk.dir into local.properties automatically.
+
+sdk.dir=/path/to/Android/Sdk
+
+# Your deployed (or `vercel dev` local) backend URL, must end with /
+BACKEND_BASE_URL=http://10.0.2.2:3000/
+
+# Must match APP_SHARED_SECRET in backend/.env exactly
+BACKEND_SHARED_SECRET=changeme

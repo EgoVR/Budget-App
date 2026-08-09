@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/plaid/*.ts": {
+      "maxDuration": 10
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "budget-app-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Stateless Plaid proxy for the personal budgeting Android app. Holds no user data — only brokers Plaid API calls using server-side credentials.",
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel deploy --prod",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "plaid": "^33.0.0"
+  },
+  "devDependencies": {
+    "@vercel/node": "^5.9.7",
+    "typescript": "^5.6.0"
+  },
+  "overrides": {
+    "undici": "^7.0.0",
+    "smol-toml": "^1.6.1",
+    "ajv": "^8.17.1",
+    "js-yaml": "^4.3.1",
+    "minimatch": "^10.2.2",
+    "path-to-regexp": "^6.3.0"
+  }
+}

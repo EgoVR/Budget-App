@@ -42,6 +42,17 @@ class CategoriesViewModel @Inject constructor(
     }
 
     /** Returns an error message, or null on success. */
+    fun renameCategory(id: Long, name: String): String? {
+        if (name.isBlank()) return "Enter a name"
+        viewModelScope.launch { repository.renameCategory(id, name) }
+        return null
+    }
+
+    fun mergeCategory(fromId: Long, intoId: Long) {
+        viewModelScope.launch { repository.mergeCategories(fromId, intoId) }
+    }
+
+    /** Returns an error message, or null on success. */
     fun setBudget(categoryId: Long, amountText: String): String? {
         val amount = amountText.toBigDecimalOrNull() ?: return "Enter a valid amount"
         if (amount < BigDecimal.ZERO) return "Enter a valid amount"

@@ -17,22 +17,35 @@ data class TransactionWithCategory(
     val id: String,
     val amountCents: Long,
     val date: Long,
+    /** Original, unmodified bank merchant name — always available via the edit/detail screen. */
     val merchantName: String?,
+    /** Original, unmodified bank description. */
     val description: String,
     val pending: Boolean,
     val categoryName: String?,
     val categoryIcon: String?,
+    /** User-set display nickname for this merchant, if any — e.g. "Steam" instead of the raw bank string. Lists should show nickname ?: merchantName ?: description. */
+    val nickname: String?,
 )
 
 /** Every read query excludes transactions on hidden accounts (see AccountEntity.isHidden). */
 @Dao
 interface TransactionDao {
 
+    /**
+     * nickname is resolved via a correlated subquery (not a JOIN) because merchant_overrides
+     * matching is now substring-based — a JOIN could match more than one rule per transaction
+     * and duplicate the row. The subquery always returns at most one nickname, preferring the
+     * most specific (longest) matching rule.
+     */
     @Query(
         """
         SELECT t.id AS id, t.amountCents AS amountCents, t.date AS date,
                t.merchantName AS merchantName, t.description AS description, t.pending AS pending,
-               c.name AS categoryName, c.icon AS categoryIcon
+               c.name AS categoryName, c.icon AS categoryIcon,
+               (SELECT m.nickname FROM merchant_overrides m
+                WHERE LOWER(COALESCE(t.merchantName, t.description)) LIKE '%' || m.merchantKey || '%'
+                ORDER BY LENGTH(m.merchantKey) DESC LIMIT 1) AS nickname
         FROM transactions t
         LEFT JOIN categories c ON c.id = t.categoryId
         JOIN accounts a ON a.id = t.accountId AND a.isHidden = 0
@@ -46,7 +59,10 @@ interface TransactionDao {
         """
         SELECT t.id AS id, t.amountCents AS amountCents, t.date AS date,
                t.merchantName AS merchantName, t.description AS description, t.pending AS pending,
-               c.name AS categoryName, c.icon AS categoryIcon
+               c.name AS categoryName, c.icon AS categoryIcon,
+               (SELECT m.nickname FROM merchant_overrides m
+                WHERE LOWER(COALESCE(t.merchantName, t.description)) LIKE '%' || m.merchantKey || '%'
+                ORDER BY LENGTH(m.merchantKey) DESC LIMIT 1) AS nickname
         FROM transactions t
         LEFT JOIN categories c ON c.id = t.categoryId
         JOIN accounts a ON a.id = t.accountId AND a.isHidden = 0
@@ -120,6 +136,14 @@ interface TransactionDao {
 
     @Query("UPDATE transactions SET categoryId = :categoryId WHERE id = :id")
     suspend fun updateCategory(id: String, categoryId: Long?)
+
+    /** Applies a category correction retroactively to every transaction whose name contains [matchText]. */
+    @Query("UPDATE transactions SET categoryId = :categoryId WHERE LOWER(COALESCE(merchantName, description)) LIKE '%' || :matchText || '%'")
+    suspend fun updateCategoryByMerchant(matchText: String, categoryId: Long?)
+
+    /** Used when merging one category into another — see BudgetRepository.mergeCategories. */
+    @Query("UPDATE transactions SET categoryId = :toId WHERE categoryId = :fromId")
+    suspend fun reassignCategory(fromId: Long, toId: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(transactions: List<TransactionEntity>)

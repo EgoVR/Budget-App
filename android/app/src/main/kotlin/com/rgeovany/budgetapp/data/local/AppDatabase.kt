@@ -6,11 +6,13 @@ import androidx.room.TypeConverters
 import com.rgeovany.budgetapp.data.local.dao.AccountDao
 import com.rgeovany.budgetapp.data.local.dao.CategoryBudgetDao
 import com.rgeovany.budgetapp.data.local.dao.CategoryDao
+import com.rgeovany.budgetapp.data.local.dao.MerchantOverrideDao
 import com.rgeovany.budgetapp.data.local.dao.SavingsGoalDao
 import com.rgeovany.budgetapp.data.local.dao.TransactionDao
 import com.rgeovany.budgetapp.data.local.entity.AccountEntity
 import com.rgeovany.budgetapp.data.local.entity.CategoryBudgetEntity
 import com.rgeovany.budgetapp.data.local.entity.CategoryEntity
+import com.rgeovany.budgetapp.data.local.entity.MerchantOverrideEntity
 import com.rgeovany.budgetapp.data.local.entity.SavingsGoalEntity
 import com.rgeovany.budgetapp.data.local.entity.TransactionEntity
 
@@ -21,8 +23,9 @@ import com.rgeovany.budgetapp.data.local.entity.TransactionEntity
         CategoryEntity::class,
         CategoryBudgetEntity::class,
         SavingsGoalEntity::class,
+        MerchantOverrideEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -32,4 +35,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun categoryBudgetDao(): CategoryBudgetDao
     abstract fun savingsGoalDao(): SavingsGoalDao
+    abstract fun merchantOverrideDao(): MerchantOverrideDao
 }

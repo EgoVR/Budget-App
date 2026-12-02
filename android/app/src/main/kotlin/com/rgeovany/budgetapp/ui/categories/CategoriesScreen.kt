@@ -10,10 +10,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -46,6 +47,9 @@ fun CategoriesScreen(viewModel: CategoriesViewModel = hiltViewModel()) {
     var showAddDialog by remember { mutableStateOf(false) }
     var budgetDialogFor by remember { mutableStateOf<CategoryEntity?>(null) }
     var deleteConfirmFor by remember { mutableStateOf<CategoryEntity?>(null) }
+    var renameDialogFor by remember { mutableStateOf<CategoryEntity?>(null) }
+    var mergeDialogFor by remember { mutableStateOf<CategoryEntity?>(null) }
+    var menuOpenFor by remember { mutableStateOf<Long?>(null) }
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("Categories") }) },
@@ -79,11 +83,43 @@ fun CategoriesScreen(viewModel: CategoriesViewModel = hiltViewModel()) {
                             )
                         }
                         Row {
-                            IconButton(onClick = { budgetDialogFor = row.category }) {
-                                Icon(Icons.Filled.Edit, contentDescription = "Edit budget")
+                            IconButton(onClick = { menuOpenFor = row.category.id }) {
+                                Icon(Icons.Filled.MoreVert, contentDescription = "Category options")
                             }
-                            IconButton(onClick = { deleteConfirmFor = row.category }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Delete category")
+                            DropdownMenu(
+                                expanded = menuOpenFor == row.category.id,
+                                onDismissRequest = { menuOpenFor = null },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Rename") },
+                                    onClick = {
+                                        renameDialogFor = row.category
+                                        menuOpenFor = null
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Set budget") },
+                                    onClick = {
+                                        budgetDialogFor = row.category
+                                        menuOpenFor = null
+                                    },
+                                )
+                                if (rows.size > 1) {
+                                    DropdownMenuItem(
+                                        text = { Text("Merge into...") },
+                                        onClick = {
+                                            mergeDialogFor = row.category
+                                            menuOpenFor = null
+                                        },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Delete") },
+                                    onClick = {
+                                        deleteConfirmFor = row.category
+                                        menuOpenFor = null
+                                    },
+                                )
                             }
                         }
                     }
@@ -132,6 +168,87 @@ fun CategoriesScreen(viewModel: CategoriesViewModel = hiltViewModel()) {
             dismissButton = { TextButton(onClick = { deleteConfirmFor = null }) { Text("Cancel") } },
         )
     }
+
+    renameDialogFor?.let { category ->
+        RenameCategoryDialog(
+            initialName = category.name,
+            onDismiss = { renameDialogFor = null },
+            onConfirm = { name ->
+                val error = viewModel.renameCategory(category.id, name)
+                if (error == null) renameDialogFor = null
+                error
+            },
+        )
+    }
+
+    mergeDialogFor?.let { category ->
+        MergeCategoryDialog(
+            category = category,
+            otherCategories = rows.map { it.category }.filter { it.id != category.id },
+            onDismiss = { mergeDialogFor = null },
+            onConfirm = { intoId ->
+                viewModel.mergeCategory(category.id, intoId)
+                mergeDialogFor = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun RenameCategoryDialog(
+    initialName: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> String?,
+) {
+    var name by remember { mutableStateOf(initialName) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Rename category") },
+        text = {
+            Column {
+                TextField(value = name, onValueChange = { name = it }, label = { Text("Name") })
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { error = onConfirm(name) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun MergeCategoryDialog(
+    category: CategoryEntity,
+    otherCategories: List<CategoryEntity>,
+    onDismiss: () -> Unit,
+    onConfirm: (Long) -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Merge ${category.name} into...") },
+        text = {
+            Column {
+                Text(
+                    "All of ${category.name}'s transactions and budgets move to the category you pick, " +
+                        "and ${category.name} is deleted. This can't be undone.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (otherCategories.isEmpty()) {
+                    Text(
+                        "No other categories to merge into.",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                otherCategories.forEach { target ->
+                    TextButton(onClick = { onConfirm(target.id) }) { Text(target.name) }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable

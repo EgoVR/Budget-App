@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.rgeovany.budgetapp.data.local.dao.TransactionWithCategory
 import com.rgeovany.budgetapp.util.centsToCurrencyString
+import com.rgeovany.budgetapp.util.displayName
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,6 +73,19 @@ fun TransactionsScreen(
 
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(DateRangeFilter.entries.toList(), key = { it.name }) { range ->
+                    FilterChip(
+                        selected = state.dateRangeFilter == range,
+                        onClick = { viewModel.setDateRangeFilter(range) },
+                        label = { Text(range.label) },
+                    )
+                }
+            }
+
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
@@ -130,7 +144,7 @@ fun TransactionsScreen(
         AlertDialog(
             onDismissRequest = { deleteConfirmFor = null },
             title = { Text("Delete this transaction?") },
-            text = { Text((txn.merchantName ?: txn.description) + " — this can't be undone.") },
+            text = { Text(txn.displayName + " — this can't be undone.") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.delete(txn.id)
@@ -152,7 +166,7 @@ private fun TransactionListItem(txn: TransactionWithCategory, onClick: () -> Uni
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column {
-                Text(txn.merchantName ?: txn.description, style = MaterialTheme.typography.bodyLarge)
+                Text(txn.displayName, style = MaterialTheme.typography.bodyLarge)
                 Text(
                     txn.categoryName ?: "Uncategorized",
                     style = MaterialTheme.typography.labelLarge,

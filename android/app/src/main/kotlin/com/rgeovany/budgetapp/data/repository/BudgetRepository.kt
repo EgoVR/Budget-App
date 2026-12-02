@@ -5,6 +5,7 @@ import com.rgeovany.budgetapp.data.local.dao.CategoryBudgetDao
 import com.rgeovany.budgetapp.data.local.dao.CategoryBudgetProgress
 import com.rgeovany.budgetapp.data.local.dao.CategoryDao
 import com.rgeovany.budgetapp.data.local.dao.CategorySpendWithName
+import com.rgeovany.budgetapp.data.local.dao.MerchantOverrideDao
 import com.rgeovany.budgetapp.data.local.dao.SavingsGoalDao
 import com.rgeovany.budgetapp.data.local.dao.TransactionDao
 import com.rgeovany.budgetapp.data.local.dao.TransactionWithCategory
@@ -15,7 +16,9 @@ import com.rgeovany.budgetapp.data.local.entity.CategoryBudgetEntity
 import com.rgeovany.budgetapp.data.local.entity.CategoryEntity
 import com.rgeovany.budgetapp.data.local.entity.SavingsGoalEntity
 import com.rgeovany.budgetapp.data.local.entity.TransactionEntity
+import com.rgeovany.budgetapp.data.local.entity.MerchantOverrideEntity
 import com.rgeovany.budgetapp.data.local.entity.TransactionSource
+import com.rgeovany.budgetapp.data.local.entity.guessMatchTextKeyword
 import com.rgeovany.budgetapp.util.MonthRange
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -35,6 +38,7 @@ class BudgetRepository @Inject constructor(
     private val categoryDao: CategoryDao,
     private val categoryBudgetDao: CategoryBudgetDao,
     private val savingsGoalDao: SavingsGoalDao,
+    private val merchantOverrideDao: MerchantOverrideDao,
 ) {
     suspend fun seedDefaultsIfNeeded() {
         if (categoryDao.observeAll().first().isEmpty()) {
@@ -119,9 +123,42 @@ class BudgetRepository @Inject constructor(
 
     suspend fun getTransaction(id: String): TransactionEntity? = transactionDao.getById(id)
 
-    /** Allowed regardless of source — recategorizing a Plaid-synced transaction is a common correction. */
-    suspend fun updateTransactionCategory(id: String, categoryId: Long?) =
-        transactionDao.updateCategory(id, categoryId)
+    /**
+     * The merchant rule currently matching this transaction, if any, plus a sensible
+     * starting guess for its match-text when there's no rule yet — used to prefill the
+     * edit screen's "match text" field. Null only for manual entries (no merchant concept).
+     */
+    suspend fun getMerchantRuleForTransaction(transactionId: String): MerchantOverrideEntity? {
+        val txn = transactionDao.getById(transactionId) ?: return null
+        if (txn.source != TransactionSource.PLAID) return null
+        val name = txn.merchantName ?: txn.description
+        return merchantOverrideDao.findMatchingRule(name)
+            ?: MerchantOverrideEntity(merchantKey = guessMatchTextKeyword(txn.merchantName, txn.description))
+    }
+
+    /** How many existing transactions' merchant name/description contain [matchText] — lets the edit screen preview a rule before saving. */
+    suspend fun countMatchingTransactions(matchText: String): Int {
+        val clean = matchText.trim().lowercase()
+        if (clean.isBlank()) return 0
+        return merchantOverrideDao.countMatchingTransactions(clean)
+    }
+
+    /**
+     * Saves a merchant rule keyed by [matchText] — any transaction whose merchant name or
+     * description contains it (case-insensitive) matches, so one rule like "steam" or
+     * "amazon" catches every raw descriptor variant from that vendor. Applied immediately
+     * to every matching transaction (category) and remembered for future syncs too, and the
+     * nickname changes only how lists display a transaction — the original name is untouched.
+     */
+    suspend fun applyMerchantRule(matchText: String, categoryId: Long?, nickname: String?) {
+        val clean = matchText.trim().lowercase()
+        if (clean.isBlank()) return
+        if (categoryId != null) {
+            merchantOverrideDao.setCategoryOverride(clean, categoryId)
+            transactionDao.updateCategoryByMerchant(clean, categoryId)
+        }
+        merchantOverrideDao.setNicknameOverride(clean, nickname?.trim()?.ifBlank { null })
+    }
 
     /** Only meaningful for MANUAL transactions — Plaid-sourced amount/description/date come from the bank. */
     suspend fun updateManualTransaction(
@@ -151,6 +188,30 @@ class BudgetRepository @Inject constructor(
     }
 
     suspend fun deleteCategory(id: Long) = categoryDao.delete(id)
+
+    suspend fun renameCategory(id: Long, name: String) {
+        val clean = name.trim()
+        if (clean.isBlank()) return
+        categoryDao.rename(id, clean)
+    }
+
+    /**
+     * Merges [fromId] into [intoId]: every transaction and merchant-rule category pointing at
+     * [fromId] is repointed to [intoId], then [fromId] is deleted. A month that [fromId] had a
+     * budget for keeps [intoId]'s existing budget if there is one, otherwise inherits [fromId]'s.
+     */
+    suspend fun mergeCategories(fromId: Long, intoId: Long) {
+        if (fromId == intoId) return
+        transactionDao.reassignCategory(fromId, intoId)
+        merchantOverrideDao.reassignCategory(fromId, intoId)
+        for (budget in categoryBudgetDao.getAllForCategory(fromId)) {
+            if (!categoryBudgetDao.exists(intoId, budget.month)) {
+                categoryBudgetDao.upsert(budget.copy(categoryId = intoId))
+            }
+        }
+        categoryBudgetDao.deleteAllForCategory(fromId)
+        categoryDao.delete(fromId)
+    }
 
     suspend fun setCategoryBudget(categoryId: Long, month: String, limitCents: Long) {
         categoryBudgetDao.upsert(CategoryBudgetEntity(categoryId, month, limitCents))

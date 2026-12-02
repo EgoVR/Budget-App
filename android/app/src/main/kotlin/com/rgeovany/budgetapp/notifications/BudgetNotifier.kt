@@ -36,21 +36,29 @@ class BudgetNotifier @Inject constructor(@ApplicationContext private val context
         }
     }
 
-    fun notifyBudgetThreshold(categoryId: Long, categoryName: String, fractionUsed: Float, thresholdPercent: Int) {
+    fun notifyBudgetThreshold(
+        categoryId: Long,
+        categoryName: String,
+        fractionUsed: Float,
+        thresholdPercent: Int,
+        pacingMessage: String? = null,
+    ) {
         if (!canPostNotifications()) return
 
         val overBudget = fractionUsed >= 1f
         val title = if (overBudget) "$categoryName budget exceeded" else "$categoryName budget at $thresholdPercent%"
-        val text = if (overBudget) {
+        val baseText = if (overBudget) {
             "You've spent over your $categoryName budget for this month."
         } else {
             "You've used $thresholdPercent% of your $categoryName budget for this month."
         }
+        val text = if (pacingMessage != null) "$baseText $pacingMessage" else baseText
 
         val notification = NotificationCompat.Builder(context, BUDGET_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(title)
             .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .build()

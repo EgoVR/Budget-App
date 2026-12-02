@@ -10,6 +10,7 @@ import com.rgeovany.budgetapp.data.repository.MonthTotals
 import com.rgeovany.budgetapp.data.repository.PlaidSyncRepository
 import com.rgeovany.budgetapp.notifications.SyncAlertsChecker
 import com.rgeovany.budgetapp.util.currentMonthRange
+import com.rgeovany.budgetapp.util.pacingMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +25,7 @@ data class DashboardUiState(
     val budgetProgress: List<CategoryBudgetProgress> = emptyList(),
     val recentTransactions: List<TransactionWithCategory> = emptyList(),
     val accounts: List<AccountEntity> = emptyList(),
+    val insights: List<String> = emptyList(),
     val isLoading: Boolean = true,
 )
 
@@ -42,11 +44,17 @@ class DashboardViewModel @Inject constructor(
         repository.observeRecentTransactions(limit = 10),
         repository.observeAccounts(),
     ) { totals, budgetProgress, recent, accounts ->
+        val insights = budgetProgress
+            .mapNotNull { progress -> progress.pacingMessage()?.let { (progress.spentCents - progress.limitCents) to it } }
+            .sortedByDescending { it.first }
+            .take(3)
+            .map { it.second }
         DashboardUiState(
             totals = totals,
             budgetProgress = budgetProgress,
             recentTransactions = recent,
             accounts = accounts.filter { !it.isHidden && !it.isManual },
+            insights = insights,
             isLoading = false,
         )
     }.stateIn(

@@ -4,6 +4,7 @@ import com.rgeovany.budgetapp.data.local.SettingsStore
 import com.rgeovany.budgetapp.data.local.entity.TransactionEntity
 import com.rgeovany.budgetapp.data.repository.BudgetRepository
 import com.rgeovany.budgetapp.util.currentMonthRange
+import com.rgeovany.budgetapp.util.pacingMessage
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,7 +39,13 @@ class SyncAlertsChecker @Inject constructor(
             }
 
             if (!notifiedThresholds.hasNotified(progress.categoryId, range.key, threshold)) {
-                notifier.notifyBudgetThreshold(progress.categoryId, progress.categoryName, fraction, warnAt)
+                notifier.notifyBudgetThreshold(
+                    progress.categoryId,
+                    progress.categoryName,
+                    fraction,
+                    warnAt,
+                    pacingMessage = progress.pacingMessage(),
+                )
                 notifiedThresholds.markNotified(progress.categoryId, range.key, threshold)
             }
         }

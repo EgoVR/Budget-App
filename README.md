@@ -88,6 +88,37 @@ migration) since this now holds real linked-bank data, not disposable dev data.
 Accounts screen), card-based visual polish, and re-tapping the Dashboard tab while
 already on it scrolls back to top instead of no-op'ing.
 
+**Budget pacing insights**: the dashboard shows up to 3 "at this rate you'll be $X
+over budget by month-end" cards (`util/BudgetPacing.kt`), projecting each category's
+spend from days-elapsed-in-month; the same message is appended to budget-threshold
+notifications. Needs at least 3 days into the month before projecting (too noisy
+before that).
+
+**Date-range filter on Transactions** (`ui/transactions/TransactionsScreen.kt`):
+chips for All/This month/Last 3 months/This year, alongside the existing search +
+category filter.
+
+**Merchant rules — category memory and nicknames, now substring-based**
+(`data/local/dao/MerchantOverrideDao.kt`, `data/local/entity/MerchantOverride.kt`):
+editing a Plaid transaction's category or setting a nickname (e.g. "Steam" instead
+of "STEAM GAMES 425-952-0400 WA") creates a reusable rule keyed by a **match text**
+substring you choose (e.g. "steam", "amazon") rather than the transaction's exact
+raw name — any transaction whose bank name/description *contains* that text matches,
+so one rule catches every real-world descriptor variant from the same vendor
+("AMAZON.COM*A1B2C3", "AMAZON MKTPLACE PMTS", ...). The edit screen shows a live
+"matches N transactions" count as you type the match text, and the category applies
+retroactively to every match immediately, with both the category and nickname
+remembered for future syncs too. Genuinely different abbreviations for the same
+merchant (e.g. "AMZN" vs "AMAZON") don't share a substring, so they need their own
+separate rule pointing at the same category/nickname. No schema migration was needed
+— the existing `merchant_overrides` table's key column is reinterpreted, not renamed.
+
+**Categories are now editable**: rename a category in place, or merge one into
+another (its transactions, merchant rules, and any month it had a budget for but
+the target didn't move over; the source category is then deleted). Both are in the
+3-dot menu on each row in `ui/categories/CategoriesScreen.kt`, alongside the
+existing set-budget and delete actions.
+
 ## Getting the app running
 
 1. Open the `android/` folder in Android Studio, let Gradle sync (pinned to 8.14.5

@@ -3,6 +3,7 @@ package com.rgeovany.budgetapp.data.repository
 import com.rgeovany.budgetapp.data.local.SecureStore
 import com.rgeovany.budgetapp.data.local.dao.AccountDao
 import com.rgeovany.budgetapp.data.local.dao.CategoryDao
+import com.rgeovany.budgetapp.data.local.dao.MerchantOverrideDao
 import com.rgeovany.budgetapp.data.local.dao.TransactionDao
 import com.rgeovany.budgetapp.data.local.entity.AccountEntity
 import com.rgeovany.budgetapp.data.local.entity.CategoryEntity
@@ -35,6 +36,7 @@ class PlaidSyncRepository @Inject constructor(
     private val accountDao: AccountDao,
     private val transactionDao: TransactionDao,
     private val categoryDao: CategoryDao,
+    private val merchantOverrideDao: MerchantOverrideDao,
 ) {
     val isLinked: Boolean get() = secureStore.plaidAccessToken != null
 
@@ -98,7 +100,8 @@ class PlaidSyncRepository @Inject constructor(
     }
 
     private suspend fun PlaidTransactionDto.toTransactionEntity(): TransactionEntity {
-        val categoryId = personal_finance_category?.primary?.let { resolveCategoryId(it) }
+        val categoryId = merchantOverrideDao.findCategoryId(merchant_name ?: name)
+            ?: personal_finance_category?.primary?.let { resolveCategoryId(it) }
         return TransactionEntity(
             id = transaction_id,
             accountId = account_id,

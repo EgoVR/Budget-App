@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.Settings
@@ -46,6 +47,7 @@ import com.rgeovany.budgetapp.data.local.dao.CategoryBudgetProgress
 import com.rgeovany.budgetapp.data.local.dao.TransactionWithCategory
 import com.rgeovany.budgetapp.data.local.entity.AccountEntity
 import com.rgeovany.budgetapp.util.centsToCurrencyString
+import com.rgeovany.budgetapp.util.displayName
 import com.rgeovany.budgetapp.util.toCurrencyString
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -107,6 +109,13 @@ fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             item { MonthSummaryRow(state) }
+
+            if (state.insights.isNotEmpty()) {
+                item { SectionHeader(icon = Icons.Filled.Insights, title = "Insights") }
+                items(state.insights) { insight ->
+                    InsightCard(insight)
+                }
+            }
 
             if (state.accounts.isNotEmpty()) {
                 item {
@@ -208,6 +217,22 @@ private fun SummaryCard(label: String, amountCents: Long, modifier: Modifier = M
 }
 
 @Composable
+private fun InsightCard(message: String) {
+    ElevatedCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Insights, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            Text(message, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+@Composable
 private fun AccountBalanceRow(account: AccountEntity) {
     ElevatedCard {
         Row(
@@ -269,7 +294,7 @@ private fun TransactionRow(txn: TransactionWithCategory) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column {
-                Text(txn.merchantName ?: txn.description, style = MaterialTheme.typography.bodyLarge)
+                Text(txn.displayName, style = MaterialTheme.typography.bodyLarge)
                 Text(
                     txn.categoryName ?: "Uncategorized",
                     style = MaterialTheme.typography.labelLarge,

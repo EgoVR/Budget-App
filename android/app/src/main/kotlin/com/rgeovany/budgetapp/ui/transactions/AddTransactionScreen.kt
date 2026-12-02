@@ -39,9 +39,12 @@ fun AddTransactionScreen(
 ) {
     val categories by viewModel.categories.collectAsState()
     val loaded by viewModel.loadedTransaction.collectAsState()
+    val matchingCount by viewModel.matchingCount.collectAsState()
 
     var amount by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var nickname by remember { mutableStateOf("") }
+    var matchText by remember { mutableStateOf("") }
     var isExpense by remember { mutableStateOf(true) }
     var selectedCategory by remember { mutableStateOf<CategoryEntity?>(null) }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
@@ -52,6 +55,8 @@ fun AddTransactionScreen(
         val txn = loaded ?: return@LaunchedEffect
         amount = (kotlin.math.abs(txn.amountCents) / 100.0).toString()
         description = txn.description
+        nickname = txn.nickname ?: ""
+        matchText = txn.matchText
         isExpense = txn.amountCents > 0
         selectedCategory = categories.find { it.id == txn.categoryId }
     }
@@ -73,7 +78,45 @@ fun AddTransactionScreen(
         ) {
             if (isPlaidTransaction) {
                 Text(
-                    "This transaction came from your bank — only its category can be changed here.",
+                    "This transaction came from your bank — only its category and nickname can be changed here.",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (isPlaidTransaction) {
+                TextField(
+                    value = matchText,
+                    onValueChange = {
+                        matchText = it
+                        viewModel.onMatchTextChanged(it)
+                    },
+                    label = { Text("Match text") },
+                    placeholder = { Text("e.g. steam, amazon") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    when {
+                        matchText.isBlank() -> "Any bank name or description containing this text will match."
+                        matchingCount == null -> "Checking…"
+                        else -> "Matches $matchingCount transaction${if (matchingCount == 1) "" else "s"} right now."
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                TextField(
+                    value = nickname,
+                    onValueChange = { nickname = it },
+                    label = { Text("Nickname (shown in lists instead of the name below)") },
+                    placeholder = { Text("e.g. Steam, Gas") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "The category and nickname below apply to every matching transaction, now and in the future " +
+                        "(e.g. \"amazon\" catches every Amazon descriptor variant). Different abbreviations for the " +
+                        "same merchant (like \"AMZN\" vs \"AMAZON\") need their own separate match text. " +
+                        "The original name below is unchanged and still visible here anytime.",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -106,7 +149,7 @@ fun AddTransactionScreen(
             TextField(
                 value = description,
                 onValueChange = { description = it },
-                label = { Text("Description") },
+                label = { Text(if (isPlaidTransaction) "Original name from your bank" else "Description") },
                 enabled = !isPlaidTransaction,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -152,7 +195,7 @@ fun AddTransactionScreen(
 
             Button(
                 onClick = {
-                    error = viewModel.submit(amount, description, selectedCategory?.id, isExpense, onDone)
+                    error = viewModel.submit(amount, description, selectedCategory?.id, isExpense, matchText, nickname, onDone)
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) {

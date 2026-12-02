@@ -70,4 +70,14 @@ interface CategoryBudgetDao {
 
     @Query("DELETE FROM category_budgets WHERE categoryId = :categoryId AND month = :month")
     suspend fun delete(categoryId: Long, month: String)
+
+    /** Used when merging categories — see BudgetRepository.mergeCategories. */
+    @Query("SELECT * FROM category_budgets WHERE categoryId = :categoryId")
+    suspend fun getAllForCategory(categoryId: Long): List<CategoryBudgetEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM category_budgets WHERE categoryId = :categoryId AND month = :month)")
+    suspend fun exists(categoryId: Long, month: String): Boolean
+
+    @Query("DELETE FROM category_budgets WHERE categoryId = :categoryId")
+    suspend fun deleteAllForCategory(categoryId: Long)
 }
